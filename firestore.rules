@@ -1,0 +1,518 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(uid) { return isVerified() && request.auth.uid == uid; }
+    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isValidSlug(slug) { return slug is string && slug.size() >= 3 && slug.size() <= 80 && slug.matches('^[a-z0-9\\-]+$'); }
+    function optString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'email', 'plan', 'billingCycle', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoURL', 'plan', 'billingCycle', 'preferredModel', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && optString(data, 'photoURL', 500)
+        && data.plan in ['free', 'pro']
+        && data.billingCycle in ['none', 'monthly', 'yearly']
+        && optString(data, 'preferredModel', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'type', 'summary', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'type', 'summary', 'previewHtml', 'status', 'publishedSlug', 'folderId', 'pinned', 'favorite', 'archived', 'tags', 'lastOpenedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.type in ['web', 'app', 'design', 'document', 'presentation', 'code']
+        && data.summary is string && data.summary.size() <= 400
+        && optString(data, 'previewHtml', 200000)
+        && data.status in ['draft', 'published']
+        && optString(data, 'publishedSlug', 80)
+        && (!('folderId' in data) || (data.folderId is string && data.folderId.size() <= 128 && (data.folderId == '' || data.folderId.matches('^[a-zA-Z0-9_\\-]+$'))))
+        && (!('pinned' in data) || data.pinned is bool)
+        && (!('favorite' in data) || data.favorite is bool)
+        && (!('archived' in data) || data.archived is bool)
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 32))))
+        && (!('lastOpenedAt' in data) || data.lastOpenedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectFile(data, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'path', 'language', 'content', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'path', 'language', 'content', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.projectId is string && data.projectId == projectId
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 180
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 40
+        && data.content is string && data.content.size() <= 150000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'agentId', 'modelId', 'messageCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'agentId', 'modelId', 'messageCount', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.agentId in ['master', 'web', 'app', 'design', 'writing', 'research']
+        && data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, conversationId) {
+      return data.keys().hasAll(['ownerId', 'conversationId', 'role', 'content', 'agentId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'conversationId', 'role', 'content', 'agentId', 'agentLabel', 'modelUsed', 'fallbackUsed', 'attachmentName', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.conversationId is string && data.conversationId == conversationId
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 100000
+        && data.agentId in ['master', 'web', 'app', 'design', 'writing', 'research']
+        && optString(data, 'agentLabel', 60)
+        && optString(data, 'modelUsed', 80)
+        && (!('fallbackUsed' in data) || data.fallbackUsed is bool)
+        && optString(data, 'attachmentName', 160)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublishedSite(data, slug) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'slug', 'title', 'html', 'publishedAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'slug', 'title', 'html', 'publishedAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && isValidId(data.projectId)
+        && data.slug is string && data.slug == slug && isValidSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.html is string && data.html.size() >= 1 && data.html.size() <= 250000
+        && data.publishedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBillingOrder(data) {
+      return data.keys().hasAll(['ownerId', 'plan', 'cycle', 'provider', 'amountUsd', 'currency', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'plan', 'cycle', 'provider', 'amountUsd', 'currency', 'status', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.plan == 'pro'
+        && data.cycle in ['monthly', 'yearly']
+        && data.provider in ['card', 'jazzcash', 'easypaisa', 'international']
+        && data.amountUsd is number && data.amountUsd > 0 && data.amountUsd <= 2000
+        && data.currency in ['USD', 'PKR']
+        && data.status in ['pending_provider_setup', 'awaiting_checkout']
+        && data.createdAt is timestamp;
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isSafeBrandUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen
+        && (val == '' || val.matches('(?s)^data:image/(png|jpeg|webp|svg\\+xml)(;utf8|;base64),.*$'));
+    }
+
+    function isValidUserSettings(data, uid) {
+      return data.keys().hasAll(['ownerId', 'branding', 'typography', 'theme', 'layout', 'region', 'accessibility', 'notifications', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'branding', 'typography', 'theme', 'layout', 'region', 'accessibility', 'notifications', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == uid
+        && data.branding is map
+        && data.branding.keys().hasAll(['customWordmark', 'lightLogoDataUrl', 'darkLogoDataUrl', 'faviconDataUrl'])
+        && data.branding.keys().hasOnly(['customWordmark', 'lightLogoDataUrl', 'darkLogoDataUrl', 'faviconDataUrl'])
+        && data.branding.customWordmark is string && data.branding.customWordmark.size() <= 40
+        && isSafeBrandUrl(data.branding.lightLogoDataUrl, 130000)
+        && isSafeBrandUrl(data.branding.darkLogoDataUrl, 130000)
+        && isSafeBrandUrl(data.branding.faviconDataUrl, 45000)
+        && data.typography is map
+        && data.typography.keys().hasAll(['headingFont', 'bodyFont', 'headingSizePx', 'bodySizePx', 'headingWeight', 'bodyWeight', 'headingStyle', 'bodyStyle'])
+        && data.typography.keys().hasOnly(['headingFont', 'bodyFont', 'headingSizePx', 'bodySizePx', 'headingWeight', 'bodyWeight', 'headingStyle', 'bodyStyle'])
+        && data.typography.headingFont is string && data.typography.headingFont.size() >= 1 && data.typography.headingFont.size() <= 40
+        && data.typography.bodyFont is string && data.typography.bodyFont.size() >= 1 && data.typography.bodyFont.size() <= 40
+        && data.typography.headingSizePx is number && data.typography.headingSizePx >= 18 && data.typography.headingSizePx <= 42
+        && data.typography.bodySizePx is number && data.typography.bodySizePx >= 12 && data.typography.bodySizePx <= 20
+        && data.typography.headingWeight in ['400', '500', '600', '700']
+        && data.typography.bodyWeight in ['400', '500', '600', '700']
+        && data.typography.headingStyle in ['normal', 'italic']
+        && data.typography.bodyStyle in ['normal', 'italic']
+        && data.theme is map
+        && data.theme.keys().hasAll(['mode', 'accentColor', 'backgroundColor', 'density', 'radius', 'savedThemes'])
+        && data.theme.keys().hasOnly(['mode', 'accentColor', 'backgroundColor', 'density', 'radius', 'savedThemes'])
+        && data.theme.mode in ['light', 'dark', 'system']
+        && isHexColor(data.theme.accentColor)
+        && isHexColor(data.theme.backgroundColor)
+        && data.theme.density in ['compact', 'comfortable', 'spacious']
+        && data.theme.radius in ['sharp', 'soft', 'rounded', 'pill']
+        && data.theme.savedThemes is list && data.theme.savedThemes.size() <= 10
+        && (data.theme.savedThemes.size() == 0 || data.theme.savedThemes[0] is map)
+        && data.layout is map
+        && data.layout.keys().hasAll(['sidebarPosition', 'sidebarCollapsed', 'dashboardLayout', 'contentWidth', 'showDashboardMetrics', 'showHeaderSubtitles', 'showSidebarBadges', 'showWelcomeBanner'])
+        && data.layout.keys().hasOnly(['sidebarPosition', 'sidebarCollapsed', 'dashboardLayout', 'contentWidth', 'showDashboardMetrics', 'showHeaderSubtitles', 'showSidebarBadges', 'showWelcomeBanner'])
+        && data.layout.sidebarPosition in ['left', 'right']
+        && data.layout.sidebarCollapsed is bool
+        && data.layout.dashboardLayout in ['grid', 'compact', 'list']
+        && data.layout.contentWidth in ['narrow', 'standard', 'wide', 'full']
+        && data.layout.showDashboardMetrics is bool
+        && data.layout.showHeaderSubtitles is bool
+        && data.layout.showSidebarBadges is bool
+        && data.layout.showWelcomeBanner is bool
+        && data.region is map
+        && data.region.keys().hasAll(['language', 'timezone', 'dateFormat', 'timeFormat', 'currency'])
+        && data.region.keys().hasOnly(['language', 'timezone', 'dateFormat', 'timeFormat', 'currency'])
+        && data.region.language in ['en', 'es', 'fr', 'de', 'ar', 'ur', 'pt', 'zh']
+        && data.region.timezone is string && data.region.timezone.size() >= 1 && data.region.timezone.size() <= 64
+        && data.region.dateFormat in ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD', 'MMM D, YYYY']
+        && data.region.timeFormat in ['12h', '24h']
+        && data.region.currency in ['USD', 'EUR', 'GBP', 'PKR', 'INR', 'AED', 'CAD']
+        && data.accessibility is map
+        && data.accessibility.keys().hasAll(['textScale', 'highContrast', 'reducedMotion', 'keyboardNavigation'])
+        && data.accessibility.keys().hasOnly(['textScale', 'highContrast', 'reducedMotion', 'keyboardNavigation'])
+        && data.accessibility.textScale is number && data.accessibility.textScale >= 85 && data.accessibility.textScale <= 135
+        && data.accessibility.highContrast is bool
+        && data.accessibility.reducedMotion is bool
+        && data.accessibility.keyboardNavigation is bool
+        && data.notifications is map
+        && data.notifications.keys().hasAll(['productUpdates', 'securityAlerts', 'projectActivity', 'billingReceipts', 'weeklyDigest'])
+        && data.notifications.keys().hasOnly(['productUpdates', 'securityAlerts', 'projectActivity', 'billingReceipts', 'weeklyDigest'])
+        && data.notifications.productUpdates is bool
+        && data.notifications.securityAlerts is bool
+        && data.notifications.projectActivity is bool
+        && data.notifications.billingReceipts is bool
+        && data.notifications.weeklyDigest is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceSession(data, uid) {
+      return data.keys().hasAll(['ownerId', 'deviceLabel', 'browserLabel', 'revoked', 'createdAt', 'lastActiveAt'])
+        && data.keys().hasOnly(['ownerId', 'deviceLabel', 'browserLabel', 'revoked', 'createdAt', 'lastActiveAt'])
+        && data.ownerId is string && data.ownerId == uid
+        && data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 80
+        && data.browserLabel is string && data.browserLabel.size() >= 1 && data.browserLabel.size() <= 80
+        && data.revoked is bool
+        && data.createdAt is timestamp
+        && data.lastActiveAt is timestamp;
+    }
+
+    function isValidProjectFolder(data, uid) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && isHexColor(data.color)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityEvent(data, uid) {
+      return data.keys().hasAll(['ownerId', 'kind', 'status', 'title', 'detail', 'targetRoute', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'status', 'title', 'detail', 'targetRoute', 'targetId', 'createdAt'])
+        && data.ownerId is string && data.ownerId == uid
+        && data.kind in ['project', 'folder', 'chat', 'search', 'navigation', 'export', 'error']
+        && data.status in ['completed', 'ongoing', 'updated', 'error']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.detail is string && data.detail.size() <= 400
+        && data.targetRoute is string && data.targetRoute.size() >= 1 && data.targetRoute.size() <= 40
+        && optString(data, 'targetId', 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProjectVersion(data, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'label', 'title', 'summary', 'fileCount', 'files', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'label', 'title', 'summary', 'previewHtml', 'fileCount', 'files', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.projectId is string && data.projectId == projectId
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.summary is string && data.summary.size() <= 400
+        && optString(data, 'previewHtml', 200000)
+        && data.fileCount is int && data.fileCount >= 0 && data.fileCount <= 50
+        && data.files is list && data.files.size() <= 12
+        && (data.files.size() == 0 || data.files[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExportRecord(data, uid) {
+      return data.keys().hasAll(['ownerId', 'filename', 'format', 'mimeType', 'byteSize', 'projectTitle', 'projectType', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'filename', 'format', 'mimeType', 'byteSize', 'projectTitle', 'projectType', 'projectId', 'note', 'createdAt'])
+        && data.ownerId is string && data.ownerId == uid
+        && data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 160
+        && data.format in ['zip', 'pdf', 'pptx', 'docx', 'txt', 'html', 'css', 'js', 'react', 'json', 'svg', 'png', 'jpg']
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120
+        && data.byteSize is number && data.byteSize >= 0 && data.byteSize <= 500000000
+        && data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 140
+        && data.projectType is string && data.projectType.size() <= 40
+        && optString(data, 'projectId', 128)
+        && optString(data, 'note', 240)
+        && data.createdAt is timestamp;
+    }
+
+    // 1. User profiles (PII strictly owner-only; cannot self-promote plan)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().plan == 'free'
+        && incoming().billingCycle == 'none'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().plan == existing().plan
+        && incoming().billingCycle == existing().billingCycle
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredModel', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 1a. Owner-only personalization & branding settings
+      match /settings/{settingsId} {
+        allow get: if isValidId(userId) && isValidId(settingsId) && settingsId == 'preferences' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isValidId(settingsId)
+          && settingsId == 'preferences'
+          && isOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(settingsId)
+          && settingsId == 'preferences'
+          && isOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['branding', 'typography', 'theme', 'layout', 'region', 'accessibility', 'notifications', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(settingsId) && settingsId == 'preferences' && isOwner(userId);
+      }
+
+      // 1b. Owner-only tracked device sessions
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidDeviceSession(incoming(), userId)
+          && incoming().revoked == false
+          && incoming().createdAt == request.time
+          && incoming().lastActiveAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidDeviceSession(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().lastActiveAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'lastActiveAt', 'deviceLabel', 'browserLabel']);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      // 1c. Owner-only custom project folders (Command Center)
+      match /folders/{folderId} {
+        allow get: if isValidId(userId) && isValidId(folderId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(folderId)
+          && isOwner(userId)
+          && isValidProjectFolder(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(folderId)
+          && isOwner(userId)
+          && isValidProjectFolder(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(folderId) && isOwner(userId);
+      }
+
+      // 1d. Owner-only Command Center activity timeline
+      match /activity/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(activityId)
+          && isOwner(userId)
+          && isValidActivityEvent(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(activityId)
+          && isOwner(userId)
+          && isValidActivityEvent(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && existing().status == 'ongoing'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'detail']);
+        allow delete: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+      }
+
+      // 1e. Owner-only Download Center export metadata
+      match /exports/{exportId} {
+        allow get: if isValidId(userId) && isValidId(exportId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(exportId)
+          && isOwner(userId)
+          && isValidExportRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(exportId) && isOwner(userId);
+      }
+    }
+
+    // 2. Projects & nested workspace files
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(projectId)
+        && isVerified()
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isVerified()
+        && isValidProject(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (!('lastOpenedAt' in incoming().diff(existing()).affectedKeys()) || incoming().lastOpenedAt == request.time)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'previewHtml', 'status', 'publishedSlug', 'folderId', 'pinned', 'favorite', 'archived', 'tags', 'lastOpenedAt', 'updatedAt']);
+      allow delete: if isValidId(projectId) && isVerified() && existing().ownerId == request.auth.uid;
+
+      match /files/{fileId} {
+        allow get: if isValidId(projectId) && isValidId(fileId) && isVerified()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow list: if isVerified()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(projectId) && isValidId(fileId)
+          && isVerified()
+          && isValidProjectFile(incoming(), projectId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(projectId) && isValidId(fileId)
+          && isVerified()
+          && isValidProjectFile(incoming(), projectId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['path', 'language', 'content', 'updatedAt'])
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow delete: if isValidId(projectId) && isValidId(fileId) && isVerified()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+      }
+
+      match /versions/{versionId} {
+        allow get: if isValidId(projectId) && isValidId(versionId) && isVerified()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow list: if isVerified()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(projectId) && isValidId(versionId)
+          && isVerified()
+          && isValidProjectVersion(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(projectId) && isValidId(versionId) && isVerified()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // 3. AI Conversations & messages
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(conversationId)
+        && isVerified()
+        && isValidConversation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(conversationId)
+        && isVerified()
+        && isValidConversation(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'agentId', 'modelId', 'messageCount', 'updatedAt']);
+      allow delete: if isValidId(conversationId) && isVerified() && existing().ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(conversationId) && isValidId(messageId) && isVerified()
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+        allow list: if isVerified()
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(conversationId) && isValidId(messageId)
+          && isVerified()
+          && isValidChatMessage(incoming(), conversationId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/conversations/$(conversationId))
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(conversationId) && isValidId(messageId) && isVerified()
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // 4. Published websites (public single-slug read; owner-verified write)
+    match /publishedSites/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+      allow create: if isValidSlug(slug)
+        && isVerified()
+        && isValidPublishedSite(incoming(), slug)
+        && incoming().publishedAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid;
+      allow update: if isValidSlug(slug)
+        && isVerified()
+        && isValidPublishedSite(incoming(), slug)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().publishedAt == existing().publishedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'html', 'updatedAt'])
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid;
+      allow delete: if isValidSlug(slug) && isVerified() && existing().ownerId == request.auth.uid;
+    }
+
+    // 5. Billing checkout intent records (no raw card data allowed)
+    match /billingOrders/{orderId} {
+      allow get: if isValidId(orderId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(orderId)
+        && isVerified()
+        && isValidBillingOrder(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

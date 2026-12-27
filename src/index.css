@@ -1,0 +1,403 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-ink: #0b1220;
+  --color-ink-soft: #334155;
+  --color-ink-muted: #64748b;
+  --color-canvas: #ffffff;
+  --color-canvas-subtle: #f6f8fc;
+  --color-canvas-mist: #eef2f8;
+  --color-border-hairline: #e2e8f2;
+  --color-electric: #2563eb;
+  --color-electric-hover: #1d4ed8;
+  --color-electric-sky: #0ea5e9;
+  --color-electric-wash: #eff6ff;
+}
+
+@layer base {
+  html {
+    background-color: #ffffff;
+    color: #0b1220;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: #ffffff;
+    color: #0b1220;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-color: #2563eb;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.electric-gradient-text {
+  background: linear-gradient(125deg, #0b1220 0%, #1d4ed8 55%, #0ea5e9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nexora-grid-bg {
+  background-image:
+    linear-gradient(rgba(37, 99, 235, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(37, 99, 235, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.nexora-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f2;
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nexora-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 8px 28px -14px rgba(37, 99, 235, 0.18);
+}
+
+/* Clean markdown prose for AI chat responses */
+.nexora-prose p {
+  margin-bottom: 0.75rem;
+  line-height: 1.65;
+}
+.nexora-prose p:last-child {
+  margin-bottom: 0;
+}
+.nexora-prose ul,
+.nexora-prose ol {
+  margin: 0.5rem 0 0.85rem 1.25rem;
+}
+.nexora-prose ul {
+  list-style-type: disc;
+}
+.nexora-prose ol {
+  list-style-type: decimal;
+}
+.nexora-prose li {
+  margin-bottom: 0.3rem;
+  line-height: 1.6;
+}
+.nexora-prose h1,
+.nexora-prose h2,
+.nexora-prose h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: #0b1220;
+  margin-top: 1rem;
+  margin-bottom: 0.45rem;
+}
+.nexora-prose h1 {
+  font-size: 1.25rem;
+}
+.nexora-prose h2 {
+  font-size: 1.1rem;
+}
+.nexora-prose h3 {
+  font-size: 1rem;
+}
+.nexora-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  padding: 0.12rem 0.35rem;
+  border-radius: 0.25rem;
+}
+.nexora-prose pre {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  padding: 0.9rem 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.nexora-prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.nexora-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.88rem;
+}
+.nexora-prose th,
+.nexora-prose td {
+  border: 1px solid #e2e8f2;
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+}
+.nexora-prose th {
+  background-color: #f6f8fc;
+  font-weight: 600;
+}
+
+@keyframes nexora-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-nexora-in {
+  animation: nexora-fade 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-nexora-in {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Settings & Personalization Live Tokens ---------- */
+:root {
+  --nexora-accent: #2563eb;
+  --nexora-accent-hover: #1d4ed8;
+  --nexora-bg: #ffffff;
+  --nexora-font-heading: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --nexora-font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --nexora-heading-size: 26px;
+  --nexora-body-size: 14px;
+  --nexora-heading-weight: 700;
+  --nexora-body-weight: 400;
+  --nexora-heading-style: normal;
+  --nexora-body-style: normal;
+  --nexora-radius-card: 12px;
+  --nexora-radius-control: 8px;
+}
+
+html {
+  background-color: var(--nexora-bg);
+  font-family: var(--nexora-font-body);
+}
+
+body {
+  background-color: var(--nexora-bg);
+  font-family: var(--nexora-font-body);
+  font-weight: var(--nexora-body-weight);
+  font-style: var(--nexora-body-style);
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--nexora-font-heading);
+  font-style: var(--nexora-heading-style);
+}
+
+/* Accent & Radius overrides synced with Settings */
+html .bg-\[\#2563EB\] {
+  background-color: var(--nexora-accent);
+}
+html .hover\:bg-\[\#1D4ED8\]:hover {
+  background-color: var(--nexora-accent-hover);
+}
+html .text-\[\#2563EB\] {
+  color: var(--nexora-accent);
+}
+html .border-\[\#2563EB\] {
+  border-color: var(--nexora-accent);
+}
+html .nexora-card {
+  border-radius: var(--nexora-radius-card);
+}
+html[data-radius="sharp"] .rounded-xl,
+html[data-radius="sharp"] .rounded-lg {
+  border-radius: 2px;
+}
+html[data-radius="soft"] .rounded-xl {
+  border-radius: 6px;
+}
+html[data-radius="soft"] .rounded-lg {
+  border-radius: 5px;
+}
+html[data-radius="pill"] .rounded-xl {
+  border-radius: 20px;
+}
+html[data-radius="pill"] .rounded-lg {
+  border-radius: 14px;
+}
+
+/* Interface Density */
+html[data-density="compact"] main .p-6 {
+  padding: 1rem;
+}
+html[data-density="compact"] main .p-5 {
+  padding: 0.85rem;
+}
+html[data-density="spacious"] main .p-5 {
+  padding: 1.65rem;
+}
+html[data-density="spacious"] main .p-6 {
+  padding: 2rem;
+}
+
+/* Dark Theme (preserves NEXORA navy / electric blue identity) */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #0b1220;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] body {
+  background-color: #0b1220;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .bg-white\/92 {
+  background-color: #111b2e !important;
+}
+html[data-theme="dark"] .bg-\[\#F6F8FC\],
+html[data-theme="dark"] .bg-\[\#F8FAFC\] {
+  background-color: #0f172a !important;
+}
+html[data-theme="dark"] .bg-\[\#EFF6FF\] {
+  background-color: rgba(37, 99, 235, 0.16) !important;
+}
+html[data-theme="dark"] .hover\:bg-\[\#EEF2F8\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#F6F8FC\]:hover {
+  background-color: #1a2740 !important;
+}
+html[data-theme="dark"] .border-\[\#E2E8F2\],
+html[data-theme="dark"] .border-\[\#EEF2F8\],
+html[data-theme="dark"] .border-\[\#CBD5E1\] {
+  border-color: #243554 !important;
+}
+html[data-theme="dark"] .divide-\[\#EEF2F8\] > :not(:first-child),
+html[data-theme="dark"] .divide-\[\#E2E8F2\] > :not(:first-child) {
+  border-color: #243554 !important;
+}
+html[data-theme="dark"] .text-\[\#0B1220\] {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .text-\[\#334155\],
+html[data-theme="dark"] .text-\[\#475569\] {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .text-\[\#64748B\] {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .text-\[\#1E3A8A\],
+html[data-theme="dark"] .text-\[\#1D4ED8\] {
+  color: #93c5fd !important;
+}
+html[data-theme="dark"] .nexora-card {
+  background-color: #111b2e;
+  border-color: #243554;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #0b1220;
+  color: #f1f5f9;
+  border-color: #2c4063;
+}
+html[data-theme="dark"] .nexora-prose h1,
+html[data-theme="dark"] .nexora-prose h2,
+html[data-theme="dark"] .nexora-prose h3 {
+  color: #f8fafc;
+}
+html[data-theme="dark"] .nexora-prose code {
+  background-color: rgba(37, 99, 235, 0.22);
+  color: #93c5fd;
+}
+
+/* Accessibility: High Contrast */
+html[data-high-contrast="true"] .border-\[\#E2E8F2\],
+html[data-high-contrast="true"] .border-\[\#CBD5E1\],
+html[data-high-contrast="true"] .nexora-card {
+  border-color: #0b1220 !important;
+  border-width: 1.5px;
+}
+html[data-high-contrast="true"][data-theme="dark"] .border-\[\#E2E8F2\],
+html[data-high-contrast="true"][data-theme="dark"] .border-\[\#CBD5E1\],
+html[data-high-contrast="true"][data-theme="dark"] .nexora-card {
+  border-color: #93c5fd !important;
+  border-width: 1.5px;
+}
+html[data-high-contrast="true"] .text-\[\#64748B\] {
+  color: #334155 !important;
+}
+html[data-high-contrast="true"][data-theme="dark"] .text-\[\#64748B\] {
+  color: #e2e8f0 !important;
+}
+
+/* Accessibility: Reduced Motion */
+html[data-reduced-motion="true"] {
+  scroll-behavior: auto !important;
+}
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Accessibility: Keyboard Navigation */
+html[data-keyboard-nav="true"] :focus-visible {
+  outline: 2.5px solid var(--nexora-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Skip link */
+.nexora-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 9999;
+  background: var(--nexora-accent);
+  color: #ffffff;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.nexora-skip-link:focus {
+  top: 12px;
+}
+

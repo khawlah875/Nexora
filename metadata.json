@@ -1,0 +1,6 @@
+{
+  "name": "NEXORA",
+  "description": "One Platform. Endless Possibilities. All-in-one AI creation platform with multi-agent assistant, creation studio, coding workspace, visual builder, and mobile app builder.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

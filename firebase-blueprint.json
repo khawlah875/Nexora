@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing plan metadata and preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "plan": { "type": "string", "enum": ["free", "pro"] },
+        "billingCycle": { "type": "string", "enum": ["none", "monthly", "yearly"] },
+        "preferredModel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "plan", "billingCycle", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "A saved NEXORA creation studio project (website, web app, mobile app, design, document, presentation, or code workspace).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["web", "app", "design", "document", "presentation", "code"] },
+        "summary": { "type": "string", "maxLength": 400 },
+        "previewHtml": { "type": "string", "maxLength": 200000 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "publishedSlug": { "type": "string", "maxLength": 80 },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "pinned": { "type": "boolean" },
+        "favorite": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "tags": { "type": "array" },
+        "lastOpenedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "type", "summary", "status", "createdAt", "updatedAt"]
+    },
+    "ProjectFile": {
+      "title": "ProjectFile",
+      "description": "An individual source file belonging to a project workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "path": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "content": { "type": "string", "maxLength": 150000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectId", "path", "language", "content", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A Master AI Assistant conversation thread owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "agentId": { "type": "string", "enum": ["master", "web", "app", "design", "writing", "research"] },
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "agentId", "modelId", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message inside a user-owned conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 100000 },
+        "agentId": { "type": "string", "enum": ["master", "web", "app", "design", "writing", "research"] },
+        "agentLabel": { "type": "string", "maxLength": 60 },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "fallbackUsed": { "type": "boolean" },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "conversationId", "role", "content", "agentId", "createdAt"]
+    },
+    "PublishedSite": {
+      "title": "PublishedSite",
+      "description": "Publicly viewable published website snapshot linked to an owner project.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "html": { "type": "string", "minLength": 1, "maxLength": 250000 },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectId", "slug", "title", "html", "publishedAt", "updatedAt"]
+    },
+    "BillingOrder": {
+      "title": "BillingOrder",
+      "description": "Checkout intent record for payment providers without storing raw card data.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plan": { "type": "string", "enum": ["pro"] },
+        "cycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "provider": { "type": "string", "enum": ["card", "jazzcash", "easypaisa", "international"] },
+        "amountUsd": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "PKR"] },
+        "status": { "type": "string", "enum": ["pending_provider_setup", "awaiting_checkout"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "plan", "cycle", "provider", "amountUsd", "currency", "status", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Owner-scoped branding, typography, theme, layout, region, accessibility, and notification preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branding": { "type": "object" },
+        "typography": { "type": "object" },
+        "theme": { "type": "object" },
+        "layout": { "type": "object" },
+        "region": { "type": "object" },
+        "accessibility": { "type": "object" },
+        "notifications": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "branding", "typography", "theme", "layout", "region", "accessibility", "notifications", "updatedAt"]
+    },
+    "DeviceSession": {
+      "title": "DeviceSession",
+      "description": "Tracked authenticated device session for session review and revocation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "browserLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "revoked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "deviceLabel", "browserLabel", "revoked", "createdAt", "lastActiveAt"]
+    },
+    "ProjectFolder": {
+      "title": "ProjectFolder",
+      "description": "Custom owner-only folder for organizing NEXORA projects inside Command Center.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "ActivityEvent": {
+      "title": "ActivityEvent",
+      "description": "Owner-only Command Center activity record tracking project actions, updates, tasks, and errors.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["project", "folder", "chat", "search", "navigation", "export", "error"] },
+        "status": { "type": "string", "enum": ["completed", "ongoing", "updated", "error"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "detail": { "type": "string", "maxLength": 400 },
+        "targetRoute": { "type": "string", "maxLength": 40 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "status", "title", "detail", "targetRoute", "createdAt"]
+    },
+    "ProjectVersion": {
+      "title": "ProjectVersion",
+      "description": "Saved snapshot of a project for version history and rollback restoration.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "previewHtml": { "type": "string", "maxLength": 200000 },
+        "fileCount": { "type": "integer" },
+        "files": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectId", "label", "title", "summary", "fileCount", "files", "createdAt"]
+    },
+    "ExportRecord": {
+      "title": "ExportRecord",
+      "description": "Download Center metadata entry tracking exported files for re-download and cleanup.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "filename": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "format": { "type": "string", "enum": ["zip", "pdf", "pptx", "docx", "txt", "html", "css", "js", "react", "json", "svg", "png", "jpg"] },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "byteSize": { "type": "number" },
+        "projectTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "projectType": { "type": "string", "maxLength": 40 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "filename", "format", "mimeType", "byteSize", "projectTitle", "projectType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles with owner-only read/write access."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Owner-only personalization and workspace settings (doc ID: preferences)."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/DeviceSession" },
+      "description": "Owner-only tracked device sessions for review and sign-out revocation."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/ProjectFolder" },
+      "description": "Owner-only custom folders for organizing projects in Command Center."
+    },
+    "/users/{userId}/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityEvent" },
+      "description": "Owner-only Command Center activity timeline records."
+    },
+    "/users/{userId}/exports/{exportId}": {
+      "schema": { "$ref": "#/entities/ExportRecord" },
+      "description": "Owner-only Download Center metadata records for exported files."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User-owned creation studio projects."
+    },
+    "/projects/{projectId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/ProjectFile" },
+      "description": "Source code files inside a project workspace."
+    },
+    "/projects/{projectId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ProjectVersion" },
+      "description": "Owner-only saved version snapshots for project restore."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned Master AI Assistant conversation threads."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user-owned conversation."
+    },
+    "/publishedSites/{slug}": {
+      "schema": { "$ref": "#/entities/PublishedSite" },
+      "description": "Publicly readable website snapshots published by project owners."
+    },
+    "/billingOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/BillingOrder" },
+      "description": "Checkout intent records for Card, JazzCash, Easypaisa, and International providers."
+    }
+  }
+}
